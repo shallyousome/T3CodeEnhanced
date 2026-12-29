@@ -1,0 +1,26 @@
+{
+  "tag": "v0.1.17",
+  "commit": "7d83e0cad934e53da313b1e4e410695d9706669d",
+  "files": {
+    "apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx": [
+      "09aa340c3814d3d43b3073b8ebf0f0268cf04b48680dab75d360c0b74122b9e2",
+      "07bdd6d8d63847c35fd4f11595b2ec5fc182cfc2b8be5fe5f0b2f8c78fb69f19"
+    ],
+    "apps/web/src/components/sidebar/SidebarThreadHeader.tsx": [
+      "eb0063ec3612e76b0a5047893289a6c1017fcc5352d05ae21aec29b40929f339",
+      "bd327bd1668d74311271325be372617ead21a7b72b2cfc8ceab4642ab7b85e48"
+    ],
+    "apps/web/src/components/sidebar/SidebarThreadRow.tsx": [
+      "7a9ce9bbb70d4ff731e5b80603157173255fbe447a9ddfcfbeb91293dc6eafb7",
+      "56051014252b1c023b0dc4148e7ac8f123b62776eefdd68e95280c903834d6a2"
+    ],
+    "apps/web/src/components/Sidebar.browser.test.tsx": [
+      "361ddc3c6ff588e77a2422fa949900c73b7bcd1a1a17449389e2e93541569374",
+      "2f8619c50b68b95a34293451c1a6a6ec6e0085af8f36585ed54e7315319f168a"
+    ],
+    "apps/web/src/components/Sidebar.tsx": [
+      "1a1ac71d081719dff53f9b5cba713624d24a62e0a9cee60d3834d7af9a6aa5cf",
+      "5c670c2eb0484d3111ec17914437a4d8b65a6fd0b812b136f97f71a87c883510"
+    ]
+  }
+}

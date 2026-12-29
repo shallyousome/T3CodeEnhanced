@@ -1,0 +1,1088 @@
+diff --git a/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx b/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx
+--- a/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx
++++ b/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx
+@@ -1,8 +1,11 @@
++import { useLabels } from "../frostline/labels";
++import { WorkingRing } from "../frostline/WorkingRing";
++import { ProjectDot } from "../frostline/ProjectDot";
+ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+-import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
++
+ import type { ContextMenuSource } from "@t3tools/contracts";
+-import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
++import { GripVertical, ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
+ import { msg, T, useGT, useMessages, Var } from "gt-react";
+ import { memo, useState } from "react";
+ 
+@@ -13,7 +16,7 @@
+ import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+ import { useUiStateStore } from "../../uiStateStore";
+ import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+-import { ProjectFavicon } from "../ProjectFavicon";
++
+ import { Button } from "../ui/button";
+ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+ 
+@@ -23,7 +26,7 @@
+   attention: "bg-warning",
+   failed: "bg-error",
+   unread: "bg-success",
+-  working: "bg-info",
++  working: "inline-flex shrink-0 items-center",
+ } as const;
+ 
+ const FOLDER_DOT_LABEL = {
+@@ -55,6 +58,11 @@
+   draggedProject: SidebarProjectSnapshot | undefined;
+   onDropProject: (group: SidebarProjectSnapshot) => void;
+   onToggle: (group: SidebarProjectSnapshot) => void;
++  onOpen?: (() => void) | undefined;
++  selected?: boolean;
++  pinnedOnly?: boolean;
++  threadTitle?: string | undefined;
++  grouped?: boolean;
+   onNewThread: (group: SidebarProjectSnapshot) => void;
+   onContextMenu: (
+     group: SidebarProjectSnapshot,
+@@ -63,6 +71,7 @@
+   ) => void;
+ }) {
+   const gt = useGT();
++  const label = useLabels();
+   const m = useMessages();
+   const { group, collapsed, hiddenThreads } = props;
+   const [dragOver, setDragOver] = useState(false);
+@@ -71,7 +80,7 @@
+     props.onDragProject &&
+     props.draggedProject &&
+     props.draggedProject !== group &&
+-    folderSection(props.draggedProject) === folderSection(group);
++    (!!props.grouped || folderSection(props.draggedProject) === folderSection(group));
+   if (dragOver && !canDrop) setDragOver(false);
+   const rowId = sidebarFolderRowId(group.projectKey);
+   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+@@ -89,20 +98,24 @@
+         })),
+       )
+     : null;
+-  const hasCount = collapsed && hiddenThreads.length > 0;
++  const hasCount = !props.onOpen && collapsed && hiddenThreads.length > 0;
+   return (
+     <li
+       data-testid="sidebar-project-folder"
++      data-selected={props.selected}
++      data-compact={!!props.onOpen}
+       className="group/project-folder relative mt-2 list-none first:mt-0"
+     >
+       <button
+         type="button"
+         data-sidebar-row={rowId}
+         data-project-folder={group.projectKey}
+-        aria-expanded={!collapsed}
++        aria-expanded={props.onOpen ? undefined : !collapsed}
++        aria-current={props.selected ? "page" : undefined}
++        title={props.threadTitle || group.displayName}
+         draggable={!!props.onDragProject}
+         onDragStart={(event) => {
+-          event.dataTransfer.setData(PROJECT_DRAG_TYPE, "");
++          event.dataTransfer.setData(PROJECT_DRAG_TYPE, group.projectKey);
+           event.dataTransfer.effectAllowed = "move";
+           props.onDragProject?.(group.projectKey);
+         }}
+@@ -128,7 +141,7 @@
+           props.onDropProject(group);
+         }}
+         data-thread-move-over={dragOver ? "" : undefined}
+-        onClick={() => props.onToggle(group)}
++        onClick={() => (props.onOpen ? props.onOpen() : props.onToggle(group))}
+         onContextMenu={(event) => {
+           event.preventDefault();
+           props.onContextMenu(
+@@ -139,11 +152,8 @@
+         }}
+         className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
+       >
+-        <ProjectFavicon
+-          project={group}
+-          fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
+-          className="pointer-events-none size-4 shrink-0"
+-        />
++        {props.grouped && <GripVertical aria-hidden className="fl-grip" size={14} />}
++        <ProjectDot name={group.displayName} />
+         <SharedTooltipTrigger
+           render={
+             <span
+@@ -171,7 +181,13 @@
+           />
+         ) : null}
+         {dot ? (
+-          <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
++          <span
++            className={cn(
++              dot !== "working" && "size-1.5 shrink-0 rounded-full",
++              FOLDER_DOT_CLASS_NAME[dot],
++            )}
++          >
++            {dot === "working" && <WorkingRing className="size-3.5" />}
+             <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
+           </span>
+         ) : null}
+@@ -189,14 +205,31 @@
+             </span>
+           ) : null}
+         </span>
+-        <ChevronDownIcon
+-          aria-hidden
+-          className={cn(
+-            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
+-            collapsed && "-rotate-90",
+-          )}
+-        />
++        {!props.onOpen ? (
++          <ChevronDownIcon
++            aria-hidden
++            className={cn(
++              "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
++              collapsed && "-rotate-90",
++            )}
++          />
++        ) : (
++          <span className="size-3 shrink-0" />
++        )}
+       </button>
++      {props.onOpen && !props.pinnedOnly && (
++        <button
++          className="fl-expand"
++          type="button"
++          aria-expanded={!collapsed}
++          aria-label={group.displayName + " " + label("Threads")}
++          data-sidebar-action-for={rowId}
++          onClick={() => props.onToggle(group)}
++        >
++          <ChevronDownIcon size={13} />
++        </button>
++      )}
++      {props.pinnedOnly && <PinIcon aria-hidden className="fl-pinned" size={12} />}
+       {/* Sits over the count, which hides on hover or focus, and left of the chevron. */}
+       <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
+         <SharedTooltipTrigger
+diff --git a/apps/web/src/components/sidebar/SidebarThreadHeader.tsx b/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
+--- a/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
++++ b/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
+@@ -1,3 +1,4 @@
++import { useLabels } from "../frostline/labels";
+ import { useGT } from "gt-react";
+ import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+ import {
+@@ -52,6 +53,7 @@
+   onClearSearch,
+ }: SidebarThreadHeaderProps) {
+   const gt = useGT();
++  const label = useLabels();
+   const resultsVisible = searchResultCount > 0;
+   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
+   const activeResultExists =
+@@ -61,72 +63,74 @@
+     : gt`New thread`;
+ 
+   return (
+-    <div className="isolate flex items-center gap-1">
+-      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
+-        <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
+-        <SidebarInput
+-          ref={searchInputRef}
+-          nativeInput
+-          type="search"
+-          dir={textDirection(searchQuery) ?? "auto"}
+-          value={searchQuery}
+-          onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
+-          onFocus={onSearchFocus}
+-          onKeyDown={onSearchKeyDown}
+-          placeholder={gt({ context: "search field placeholder" })`Search`}
+-          aria-label={gt`Search threads`}
+-          role="combobox"
+-          aria-autocomplete="list"
+-          aria-expanded={resultsVisible}
+-          aria-controls={resultsVisible ? "sidebar-thread-search-results" : undefined}
+-          aria-activedescendant={
+-            activeResultExists
+-              ? `sidebar-thread-search-result-${activeSearchResultIndex}`
+-              : undefined
+-          }
+-          className="min-w-0 flex-1"
+-        />
+-        {isSearching ? (
+-          <Button
+-            type="button"
+-            size="icon-micro"
+-            variant="ghost-muted"
+-            className="shrink-0"
+-            aria-label={gt`Clear thread search`}
+-            onClick={() => {
+-              onClearSearch();
+-              searchInputRef.current?.focus();
+-            }}
+-          >
+-            <XIcon className="size-3" />
+-          </Button>
+-        ) : null}
++    <>
++      <SidebarHeaderIconButton
++        className="fl-new"
++        label={gt`New thread`}
++        tooltip={
++          showNewThreadInProjectHint ? (
++            <span className="flex flex-col gap-0.5">
++              <span>{newThreadLabel}</span>
++              <span className="text-muted-foreground">
++                {newThreadInProjectShortcutLabel
++                  ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
++                  : gt`New thread in current project: Shift+click`}
++              </span>
++            </span>
++          ) : (
++            newThreadLabel
++          )
++        }
++        disabled={newThreadDisabled}
++        onClick={onNewThread}
++      >
++        <SquarePenIcon />
++        {label("New thread")}
++      </SidebarHeaderIconButton>
++      <div className="fl-search isolate flex items-center gap-1">
++        <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
++          <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
++          <SidebarInput
++            ref={searchInputRef}
++            nativeInput
++            type="search"
++            dir={textDirection(searchQuery) ?? "auto"}
++            value={searchQuery}
++            onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
++            onFocus={onSearchFocus}
++            onKeyDown={onSearchKeyDown}
++            placeholder={gt({ context: "search field placeholder" })`Search`}
++            aria-label={gt`Search threads`}
++            role="combobox"
++            aria-autocomplete="list"
++            aria-expanded={resultsVisible}
++            aria-controls={resultsVisible ? "sidebar-thread-search-results" : undefined}
++            aria-activedescendant={
++              activeResultExists
++                ? `sidebar-thread-search-result-${activeSearchResultIndex}`
++                : undefined
++            }
++            className="min-w-0 flex-1"
++          />
++          {isSearching ? (
++            <Button
++              type="button"
++              size="icon-micro"
++              variant="ghost-muted"
++              className="shrink-0"
++              aria-label={gt`Clear thread search`}
++              onClick={() => {
++                onClearSearch();
++                searchInputRef.current?.focus();
++              }}
++            >
++              <XIcon className="size-3" />
++            </Button>
++          ) : null}
++        </div>
++        <div className="flex shrink-0 items-center">{hasProjects ? projectScope : null}</div>
+       </div>
+-      <div className="flex shrink-0 items-center">
+-        {hasProjects ? projectScope : null}
+-        <SidebarHeaderIconButton
+-          label={gt`New thread`}
+-          tooltip={
+-            showNewThreadInProjectHint ? (
+-              <span className="flex flex-col gap-0.5">
+-                <span>{newThreadLabel}</span>
+-                <span className="text-muted-foreground">
+-                  {newThreadInProjectShortcutLabel
+-                    ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
+-                    : gt`New thread in current project: Shift+click`}
+-                </span>
+-              </span>
+-            ) : (
+-              newThreadLabel
+-            )
+-          }
+-          disabled={newThreadDisabled}
+-          onClick={onNewThread}
+-        >
+-          <SquarePenIcon />
+-        </SidebarHeaderIconButton>
+-      </div>
+-    </div>
++    </>
+   );
+ }
+ 
+diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+--- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
++++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+@@ -1,3 +1,5 @@
++import { WorkingRing } from "../frostline/WorkingRing";
++import { ProjectDot } from "../frostline/ProjectDot";
+ import { formatModelSlugName } from "@t3tools/shared/model";
+ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
+ import { useAtomMount, useAtomValue } from "@effect/atom-react";
+@@ -50,7 +52,6 @@
+   CheckIcon,
+   CircleAlertIcon,
+   CircleCheckIcon,
+-  CircleDashedIcon,
+   CircleDotDashedIcon,
+   ClockIcon,
+   FolderGit2Icon,
+@@ -709,7 +710,7 @@
+ 
+ const TOP_STATUS_ICONS = {
+   connection: UnplugIcon,
+-  working: CircleDashedIcon,
++  working: WorkingRing,
+   waiting: CircleDotDashedIcon,
+   input: CircleHelpFilledIcon,
+   action: UserAlertFilledIcon,
+@@ -1396,6 +1397,7 @@
+     />
+   ) : (
+     <span
++      data-thread-title=""
+       ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
+       className={cn(
+         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
+@@ -1982,7 +1984,9 @@
+         >
+           {/* `contents` keeps one-line rows a single flex row. */}
+           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+-            {inFolder ? null : (
++            {inFolder ? null : props.section === "pinned" ? (
++              <ProjectDot name={props.project?.title ?? thread.title} />
++            ) : (
+               <span
+                 className={cn(
+                   "flex shrink-0 items-center transition-opacity",
+@@ -2532,19 +2536,7 @@
+           />
+         }
+       >
+-        {props.project ? (
+-          <ProjectFavicon
+-            project={props.project}
+-            fallbackProjects={projectIconFallbacks}
+-            className={cn(
+-              "size-4 shrink-0 transition-opacity",
+-              props.isSettled &&
+-                !props.isRouteActive &&
+-                !props.isHighlighted &&
+-                "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+-            )}
+-          />
+-        ) : null}
++        {props.project ? <ProjectDot name={props.project.title} /> : null}
+         <span className="flex min-w-0 flex-1 flex-col">
+           <span className="flex min-w-0 items-center gap-2.5">
+             <span
+diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
+--- a/apps/web/src/components/Sidebar.browser.test.tsx
++++ b/apps/web/src/components/Sidebar.browser.test.tsx
+@@ -1583,3 +1583,307 @@
+       .toBeInTheDocument();
+   });
+ });
++
++it("frostline groups localize labels and preserve arbitrary names", async () => {
++  const { translate } = await import("./frostline/labels");
++  expect(translate("zh-CN", "New group")).toBe("新建分组");
++  expect(translate("zh", "Ungrouped")).toBe("未分组");
++  expect(translate("en", "New group")).toBe("New group");
++  expect(translate("zh", "Atlas UI")).toBe("Atlas UI");
++});
++it("frostline groups distinguish pins and restore projects after clearing initials", async () => {
++  const projects = [
++    "Atlas UI",
++    "星河旅行",
++    "天气地图",
++    "Lens Studio",
++    "Orbit API",
++    "Pixel Garden",
++    "Notebook",
++    "Sandbox",
++  ].map(project);
++  const log = projects.map((p, i) => ({
++    ...threadShell(p.id, i),
++    title: i === 7 ? "Review theme tokens" : i === 2 ? "Check color contrast" : p.title,
++    ...(i === 7
++      ? {
++          runtime: {
++            status: "running" as const,
++            activeRunId: null,
++            providerInstanceId: ProviderInstanceId.make("codex"),
++            providerName: "Codex",
++            lastError: null,
++            updatedAt: "2026-01-01T00:00:00.000Z",
++          },
++        }
++      : {}),
++    pinnedAt: i === 1 ? "2026-01-01T00:00:00.000Z" : null,
++  }));
++  vi.mocked(useProjects).mockReturnValue(projects);
++  vi.mocked(useQuietThreadShells).mockReturnValue(log);
++  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
++  vi.mocked(useHandleNewThread).mockReturnValue({
++    activeDraftThread: null,
++    activeThread: log[2]!,
++    defaultProjectRef: null,
++    defaultProjectFallbackReady: true,
++    handleNewThread: vi.fn(),
++    routeDraftId: null,
++    routeThreadRef: null,
++  });
++  using stack = new DisposableStack();
++  const style = document.createElement("style");
++  style.textContent = appCss;
++  document.head.append(style);
++  stack.defer(() => {
++    style.remove();
++    localStorage.removeItem("frostline:closed");
++    localStorage.removeItem("frostline:expanded");
++    localStorage.removeItem("frostline:layout:v1");
++  });
++  localStorage.setItem(
++    "frostline:layout:v1",
++    JSON.stringify(
++      projects.map((p) => ({
++        id: p.environmentId + ":" + p.workspaceRoot,
++        category: p.title === "Sandbox" ? "Everyday" : "Development",
++      })),
++    ),
++  );
++  await using screen = await render(
++    <SidebarProvider>
++      <div
++        data-sidebar="sidebar"
++        style={{ width: 256, height: 880, display: "flex", flexDirection: "column" }}
++      >
++        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
++      </div>
++    </SidebarProvider>,
++  );
++
++  await expect.element(screen.getByRole("button", { name: "Development 7" })).toBeVisible();
++  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
++  await Promise.allSettled(
++    document
++      .getAnimations()
++      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
++      .map((a) => a.finished),
++  );
++  await expect.element(screen.getByText("Pinned threads")).toBeVisible();
++  expect(
++    document.querySelector(".fl-pin-heading")!.getBoundingClientRect().bottom,
++  ).toBeLessThanOrEqual(
++    document
++      .querySelector('[data-sidebar-section="pinned"] [data-sidebar-row]')!
++      .getBoundingClientRect().top + 1,
++  );
++  expect(document.querySelectorAll(".fl-card")).toHaveLength(3);
++  expect(getComputedStyle(document.querySelector(".fl-card")!).backgroundColor).toBe(
++    "rgb(255, 255, 255)",
++  );
++  expect(
++    getComputedStyle(document.querySelector('[data-sidebar="sidebar"]')!).backgroundColor,
++  ).toBe("rgb(220, 233, 248)");
++  expect(document.querySelectorAll(".fl-stage .fl-status")).toHaveLength(3);
++  expect(document.querySelectorAll("[data-project-folder]")).toHaveLength(8);
++  const input = screen.getByRole("combobox", { name: "Search threads" });
++  await userEvent.type(input, "TQDT");
++  await expect
++    .poll(() => document.querySelector("#sidebar-thread-search-result-0")?.textContent)
++    .toContain("Check color contrast");
++  await userEvent.clear(input);
++  await expect.element(screen.getByRole("button", { name: "Development 7" })).toBeVisible();
++  await userEvent.type(input, "xh");
++  await expect
++    .poll(() => document.querySelector("#sidebar-thread-search-result-0")?.textContent)
++    .toContain("星河");
++  await userEvent.click(screen.getByRole("button", { name: "Clear thread search" }));
++  await expect.element(screen.getByRole("button", { name: "Development 7" })).toBeVisible();
++  expect(document.querySelector("[data-project-folder] [data-working-ring]")).not.toBeNull();
++  await userEvent.click(screen.getByRole("button", { name: "Sandbox Threads" }));
++  const title = document.querySelector<HTMLElement>(
++    '[data-testid="sidebar-row-folder"] [data-thread-title]',
++  )!;
++  expect(title.textContent).toBe("Review theme tokens");
++  expect(getComputedStyle(title).color).toBe("rgb(22, 46, 74)");
++  await userEvent.hover(title);
++  await expect.poll(() => getComputedStyle(title).color).toBe("rgb(17, 78, 153)");
++  await userEvent.unhover(title);
++  const row = title.closest("[data-sidebar-row]")!;
++  const arc = row.querySelector("[data-working-ring] path")!;
++  expect(getComputedStyle(arc).strokeDasharray).toBe("none");
++  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
++    expect(getComputedStyle(arc).animationName).toBe("t3-working-spin");
++    const start = getComputedStyle(arc).transform;
++    await expect.poll(() => getComputedStyle(arc).transform).not.toBe(start);
++  }
++  expect(getComputedStyle(row, "::before").height).toBe("22px");
++  expect(getComputedStyle(row, "::before").width).toBe("3px");
++  expect(title.closest(".fl-card")!.querySelector(".fl-stage")!.textContent).toContain("Everyday");
++  row.setAttribute("aria-current", "page");
++  expect(getComputedStyle(title).color).toBe("rgb(17, 78, 153)");
++  row.removeAttribute("aria-current");
++  await userEvent.hover(screen.getByRole("button", { name: "Development 7" }));
++  if (import.meta.env.VITE_FROSTLINE_DEMO === "1") {
++    await page.screenshot({
++      path: "output/playwright/sidebar.png",
++      element: document.querySelector('[data-sidebar="sidebar"]')!,
++    });
++  }
++  const workspace = title.closest(".fl-card")!.querySelector("[data-project-folder]")!;
++  const key = workspace.getAttribute("data-project-folder");
++  await userEvent.dragAndDrop(workspace, screen.getByRole("button", { name: "Paused 0" }));
++  await expect
++    .element(screen.getByRole("button", { name: "Paused 1" }))
++    .toHaveAttribute("aria-expanded", "true");
++  expect(JSON.parse(localStorage.getItem("frostline:layout:v1")!).entries).toContainEqual({
++    id: key,
++    category: "Paused",
++  });
++  await expect.element(screen.getByRole("button", { name: "Everyday 0" })).toBeVisible();
++  const menu = async (el: Element, label: string) => {
++    const event = new MouseEvent("contextmenu", {
++      bubbles: true,
++      cancelable: true,
++      button: 2,
++      clientX: 72,
++      clientY: 600,
++    });
++    expect(el.dispatchEvent(event)).toBe(false);
++    await userEvent.click(page.getByRole("menuitem", { name: label }));
++  };
++  const blank = document.querySelector("[data-project-tree]")!;
++  await menu(blank, "New group");
++  const field = page.getByRole("textbox", { name: "Group name" });
++  await userEvent.type(field, "Development");
++  await expect.element(page.getByRole("button", { name: "Create" })).toBeDisabled();
++  await userEvent.clear(field);
++  await userEvent.type(field, "Toolkit");
++  const choices = Array.from(document.querySelectorAll(".fl-icon-grid button"));
++  expect(choices).toHaveLength(24);
++  expect(new Set(choices.map((el) => el.getBoundingClientRect().top)).size).toBe(3);
++  await userEvent.click(page.getByRole("button", { name: "Rocket" }));
++  if (import.meta.env.VITE_FROSTLINE_DEMO === "1") {
++    await page.screenshot({
++      path: "output/playwright/group.png",
++      element: document.querySelector(".fl-group-dialog")!,
++    });
++  }
++  await userEvent.click(page.getByRole("button", { name: "Create" }));
++  await expect.element(screen.getByRole("button", { name: "Toolkit 0" })).toBeVisible();
++  expect(document.querySelector('[data-group-name="Toolkit"] .lucide-rocket')).not.toBeNull();
++  await menu(document.querySelector('[data-group-name="Paused"] button')!, "Delete group");
++  await expect.element(screen.getByRole("button", { name: "Ungrouped 1" })).toBeVisible();
++  await userEvent.dragAndDrop(
++    document
++      .querySelector('[data-group-name="Ungrouped"]')!
++      .closest(".fl-card")!
++      .querySelector("[data-project-folder]")!,
++    screen.getByRole("button", { name: "Toolkit 0" }),
++  );
++  await expect.element(screen.getByRole("button", { name: "Toolkit 1" })).toBeVisible();
++  expect(document.querySelector('[data-group-name="Ungrouped"]')).toBeNull();
++  await menu(blank, "New group");
++  await userEvent.type(field, "Default icon");
++  await userEvent.click(page.getByRole("button", { name: "Create" }));
++  await expect.element(screen.getByRole("button", { name: "Default icon 0" })).toBeVisible();
++  expect(document.querySelector('[data-group-name="Default icon"] .lucide-folder')).not.toBeNull();
++  await screen.unmount();
++  const added = project("Fresh project");
++  vi.mocked(useProjects).mockReturnValue([...projects, added]);
++  vi.mocked(useQuietThreadShells).mockReturnValue([...log, threadShell(added.id, 8)]);
++  await using restored = await render(
++    <SidebarProvider>
++      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
++    </SidebarProvider>,
++  );
++  await expect.element(restored.getByRole("button", { name: "Toolkit 1" })).toBeVisible();
++  expect(
++    document.querySelector('[data-group-name="Toolkit"] .lucide-rocket')?.closest(".fl-card")
++      ?.textContent,
++  ).toContain("Sandbox");
++  expect(document.querySelector('[data-group-name="Paused"]')).toBeNull();
++  expect(
++    document.querySelector('[data-group-name="Ungrouped"]')?.closest(".fl-card")?.textContent,
++  ).toContain("Fresh project");
++});
++it("frostline groups preserve native thread rows when regrouped", async () => {
++  const projects = [project("alpha"), project("beta")];
++  const log = projects.map((p, i) => threadShell(p.id, i));
++  vi.mocked(useProjects).mockReturnValue(projects);
++  vi.mocked(useQuietThreadShells).mockReturnValue(log);
++  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
++  vi.mocked(useHandleNewThread).mockReturnValue({
++    activeDraftThread: null,
++    activeThread: null,
++    defaultProjectRef: null,
++    defaultProjectFallbackReady: true,
++    handleNewThread: vi.fn(),
++    routeDraftId: null,
++    routeThreadRef: null,
++  });
++  using stack = new DisposableStack();
++  const style = document.createElement("style");
++  style.textContent = appCss;
++  document.head.append(style);
++  stack.defer(() => {
++    style.remove();
++    localStorage.removeItem("frostline:closed");
++    localStorage.removeItem("frostline:expanded");
++    localStorage.removeItem("frostline:layout:v1");
++  });
++  localStorage.setItem(
++    "frostline:layout:v1",
++    JSON.stringify(
++      projects.map((p) => ({
++        id: p.environmentId + ":" + p.workspaceRoot,
++        category: p.title === "Sandbox" ? "Everyday" : "Development",
++      })),
++    ),
++  );
++  await using screen = await render(
++    <SidebarProvider>
++      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
++    </SidebarProvider>,
++  );
++  await expect.element(screen.getByRole("button", { name: "Development 2" })).toBeVisible();
++  expect(document.querySelectorAll('[data-testid="sidebar-row-folder"]')).toHaveLength(0);
++  expect(document.querySelectorAll("[data-project-folder]").length).toBe(2);
++  // Respect the native 500 ms sidebar shift guard.
++  const now = performance.now();
++  using clock = vi.spyOn(performance, "now").mockReturnValue(now + 501);
++  await userEvent.click(screen.getByRole("button", { name: "alpha Threads" }));
++  await expect.element(screen.getByRole("button", { name: "Thread 0, alpha" })).toBeVisible();
++  await userEvent.click(screen.getByRole("button", { name: "beta Threads" }));
++  await expect.element(screen.getByRole("button", { name: "Thread 1, beta" })).toBeVisible();
++  const dataTransfer = new DataTransfer();
++  const drag = (node: Element, type: string) =>
++    node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
++  const source = document.querySelectorAll("[data-project-folder]")[0]!;
++  drag(source, "dragstart");
++  const destination = document.querySelectorAll(".fl-stage button")[1]!;
++  await expect.poll(() => !drag(destination, "dragover")).toBe(true);
++  drag(destination, "drop");
++  drag(source, "dragend");
++  await expect.element(screen.getByRole("button", { name: "Everyday 1" })).toBeVisible();
++  await expect.element(screen.getByRole("button", { name: "Thread 0, alpha" })).toBeVisible();
++
++  await screen.unmount();
++  vi.mocked(useQuietThreadShells).mockReturnValue(
++    Array.from({ length: 9 }, (_, i) => threadShell(projects[0]!.id, i)),
++  );
++  await using many = await render(
++    <SidebarProvider>
++      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
++    </SidebarProvider>,
++  );
++  const folder = document.querySelector<HTMLButtonElement>("[data-project-folder]")!;
++  clock.mockReturnValue(now + 1500);
++  if (folder.getAttribute("aria-expanded") === "false") await userEvent.click(folder);
++  const more = many.getByRole("button", { name: "Show 3 more" });
++  await expect.element(more).toBeVisible();
++  clock.mockReturnValue(now + 2500);
++  await userEvent.click(more);
++  await expect.element(many.getByRole("button", { name: "Show less" })).toBeVisible();
++  expect(document.querySelectorAll('[data-testid="sidebar-row-folder"]')).toHaveLength(9);
++});
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -271,6 +271,8 @@
+ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
+ import { onNavigationBlocked } from "../lib/navigationBlockers";
+ import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
++import { matchesInitials } from "./frostline/initials";
++import { useProjectGroups, sections, Stage, GroupDialog } from "./frostline/ProjectGroups";
+ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+ import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+ import {
+@@ -522,6 +524,7 @@
+ 
+ // Separate hooks cache maps independently of later Sidebar hooks and preserve dnd-kit inputs.
+ function useSidebarThreads(input: {
++  readonly grouping: ReturnType<typeof useProjectGroups>;
+   readonly projectScopeKey: string | null;
+   readonly scopedProjectKeys: ReadonlySet<string> | null;
+   readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
+@@ -641,10 +644,27 @@
+     folderGroups === null
+       ? null
+       : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+-          const collapsed = !resolveProjectExpanded(
+-            projectExpandedById,
+-            sidebarFolderExpansionKeys(folder.group),
+-          );
++          const pinned =
++            folder.threads.length === 0
++              ? pinnedThreads.filter((t) =>
++                  folder.group.memberProjectRefs.some(
++                    (ref) => ref.projectId === t.projectId && ref.environmentId === t.environmentId,
++                  ),
++                )
++              : [];
++          const single = input.grouping.ready
++            ? folder.threads.length === 1
++              ? folder.threads[0]
++              : pinned.length === 1
++                ? pinned[0]
++                : undefined
++            : undefined;
++          const collapsed = single
++            ? !input.grouping.expanded.includes(folder.group.projectKey)
++            : !resolveProjectExpanded(
++                projectExpandedById,
++                sidebarFolderExpansionKeys(folder.group),
++              );
+           const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
+           // A closed folder previews nothing; either way the open thread stays listed.
+           const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
+@@ -653,6 +673,7 @@
+           const listsAll = showAll || hidden.length === 0;
+           return {
+             group: folder.group,
++            single,
+             collapsed,
+             threads: listsAll
+               ? folder.threads
+@@ -668,7 +689,9 @@
+     ...pinnedThreads,
+     ...(projectFolders === null
+       ? activeThreads
+-      : projectFolders.flatMap((folder) => folder.threads)),
++      : sections(projectFolders, input.grouping).flatMap((part) =>
++          part.hidden ? [] : part.folders.flatMap((folder) => folder.threads),
++        )),
+     ...visibleWorkingThreads,
+     ...visibleSnoozedThreads,
+     ...renderedSettledThreads,
+@@ -1100,7 +1123,9 @@
+       );
+     },
+   });
+-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
++  const rd = useProjectGroups(projectGroups);
++  const nativeFolders = useClientSettings((settings) => settings.boringSidebarEnabled);
++  const boringSidebarEnabled = rd.ready || nativeFolders;
+   const manualProjectOrder = useClientSettings(
+     (settings) => settings.sidebarProjectSortOrder === "manual",
+   );
+@@ -1231,7 +1256,8 @@
+     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+   });
+   const isSearchingThreads = threadSearchQuery.trim().length > 0;
+-  const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
++  const showRecentSearches =
++    !rd.ready && searchFocused && !isSearchingThreads && recentSearches.length > 0;
+   const showThreadList = !isSearchingThreads && !showRecentSearches;
+   const allThreads = useQuietThreadShells(isSearchingThreads);
+   const threads =
+@@ -1383,6 +1409,17 @@
+       : projectGroups.find((group) => group.projectKey === draggedProjectKey);
+   const dropProject = useStableCallback((target: SidebarProjectSnapshot) => {
+     if (!draggedProject) return;
++    const source = rd.lookup(draggedProject);
++    const destination = rd.lookup(target);
++    if (!!source !== !!destination) {
++      setDraggedProjectKey(null);
++      return;
++    }
++    if (source && destination) {
++      void rd.move(source, destination.category, destination.id);
++      setDraggedProjectKey(null);
++      return;
++    }
+     useUiStateStore
+       .getState()
+       .reorderProjects(
+@@ -1489,6 +1526,7 @@
+     pinnedKeys,
+     activeKeys,
+   } = useSidebarThreads({
++    grouping: rd,
+     projectScopeKey,
+     scopedProjectKeys,
+     serverConfigs,
+@@ -1505,7 +1543,19 @@
+         : scopedProjectGroups
+       : null,
+     keepEmptyFolders: (group) =>
+-      scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
++      scopedProjectGroups.length > 0 ||
++      (!group.archived &&
++        (group.pinned ||
++          rd.lookup(group)?.category === "Paused" ||
++          listedThreads.some(
++            (thread) =>
++              thread.pinnedAt != null &&
++              thread.archivedAt === null &&
++              group.memberProjectRefs.some(
++                (ref) =>
++                  ref.projectId === thread.projectId && ref.environmentId === thread.environmentId,
++              ),
++          ))),
+   });
+ 
+   const setThreadGroups = useSetThreadGroups();
+@@ -1538,6 +1588,7 @@
+   const searchCandidates = isSearchingThreads
+     ? filterSearchableThreads(searchableThreads)
+     : searchableThreads;
++  const initialsQuery = threadSearchQuery.trim().toLowerCase();
+   const searchProjectTitleOf = (thread: EnvironmentThreadShell) => {
+     const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
+     return project && !project.isScratch ? project.title : null;
+@@ -1590,7 +1641,13 @@
+   if (messageOrder !== shownMessageOrder) setShownMessageOrder(messageOrder);
+   const { titleMatches: threadTitleResults, contentMatches: threadContentResults } =
+     searchThreadList(searchCandidates, threadSearchQuery, new Set(messageOrder.keys), undefined, {
+-      projectTitleOf: searchProjectTitleOf,
++      projectTitleOf: (thread) => {
++        const name = searchProjectTitleOf(thread);
++        // Only add matching aliases to the local ranking input, never to the displayed title.
++        return matchesInitials(name, initialsQuery) || matchesInitials(thread.title, initialsQuery)
++          ? [name, initialsQuery].join(" ")
++          : name;
++      },
+       ...(searchEnvironmentLabelOf === undefined
+         ? {}
+         : { environmentLabelOf: searchEnvironmentLabelOf }),
+@@ -2447,7 +2504,8 @@
+         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
+     });
+   };
+-  const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
++  const hasProjectFolders =
++    projectFolders !== null && (projectFolders.length > 0 || rd.groups.length > 0);
+   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
+   const canShowEmptyState =
+     showThreadList &&
+@@ -3685,6 +3743,13 @@
+       )
+     : null;
+ 
++  const selectedProject = projectGroups.find((g) =>
++    g.memberProjectRefs.some(
++      (r) =>
++        r.projectId === newThreadContext.activeThread?.projectId &&
++        r.environmentId === newThreadContext.activeThread?.environmentId,
++    ),
++  );
+   const viewed = newThreadContext.activeThread ?? newThreadContext.activeDraftThread;
+   const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
+   const canReuseCurrentProject = shouldCreateNewThreadInCurrentProject(
+@@ -3732,7 +3797,9 @@
+   return (
+     <SidebarFolderDrop>
+       <SidebarChromeHeader isElectron={isElectron} />
++      {rd.creating && <GroupDialog rd={rd} />}
+       <SidebarContent
++        onContextMenu={showThreadList ? rd.menu : undefined}
+         ref={sidebarContentRef}
+         className={cn(
+           "min-h-full",
+@@ -3798,6 +3865,7 @@
+         }
+       >
+         <SidebarGroup className="flex-1" role="presentation">
++          {rd.error && !rd.creating && <div role="alert">{rd.error}</div>}
+           {showRecentSearches ? (
+             <>
+               <ul
+@@ -4020,6 +4088,7 @@
+                 snoozedThreadCount={snoozedThreads.length}
+               >
+                 <ul
++                  data-project-tree=""
+                   ref={attachTreeRef}
+                   // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
+                   // controls.
+@@ -4065,7 +4134,7 @@
+                           ? folderRowsMultiline
+                             ? "folder-multiline"
+                             : "folder"
+-                          : isCard
++                          : isCard && !(rd.ready && section === "pinned")
+                             ? "card"
+                             : "slim";
+                       return (
+@@ -4287,63 +4356,118 @@
+                         continue;
+                       }
+                       if (projectFolders !== null && item.marker === "active-placeholder") {
+-                        for (const folder of projectFolders) {
+-                          const folderRow = sidebarFolderRowId(folder.group.projectKey);
+-                          const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
+-                          items.push(
+-                            <SidebarProjectFolderHeader
+-                              key={`project-folder:${folder.group.projectKey}`}
+-                              group={folder.group}
+-                              collapsed={folder.collapsed}
+-                              hiddenThreads={folder.hiddenThreads}
+-                              onDragProject={manualProjectOrder ? setDraggedProjectKey : undefined}
+-                              draggedProject={draggedProject}
+-                              onDropProject={dropProject}
+-                              onToggle={toggleProjectFolder}
+-                              onNewThread={startThreadInProjectFolder}
+-                              onContextMenu={handleProjectFolderContextMenu}
+-                            />,
+-                          );
+-                          for (const thread of folder.threads) {
+-                            items.push(renderThreadRow(thread, "active", folderRow));
++                        for (const sectionGroup of sections(projectFolders, rd)) {
++                          const rows: ReactNode[] = [];
++                          if (sectionGroup.stage)
++                            rows.push(
++                              <Stage
++                                key={"frostline:" + sectionGroup.stage}
++                                name={sectionGroup.stage}
++                                count={sectionGroup.folders.length}
++                                rd={rd}
++                                dragged={draggedProject}
++                                finish={() => setDraggedProjectKey(null)}
++                              />,
++                            );
++                          for (const folder of sectionGroup.hidden ? [] : sectionGroup.folders) {
++                            const managed = rd.lookup(folder.group);
++                            const single = folder.single;
++                            const compact = single && folder.collapsed;
++                            const pinnedOnly =
++                              single && !folder.threads.length && !folder.hiddenThreads.length;
++                            const folderRow = sidebarFolderRowId(folder.group.projectKey);
++                            const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
++                            rows.push(
++                              <SidebarProjectFolderHeader
++                                key={`project-folder:${folder.group.projectKey}`}
++                                group={folder.group}
++                                selected={selectedProject?.projectKey === folder.group.projectKey}
++                                pinnedOnly={!!pinnedOnly}
++                                onOpen={
++                                  single
++                                    ? () =>
++                                        void navigateToThread(
++                                          scopeThreadRef(single.environmentId, single.id),
++                                        )
++                                    : undefined
++                                }
++                                threadTitle={single?.title}
++                                grouped={!!managed}
++                                collapsed={folder.collapsed}
++                                hiddenThreads={folder.hiddenThreads}
++                                onDragProject={
++                                  managed || manualProjectOrder ? setDraggedProjectKey : undefined
++                                }
++                                draggedProject={draggedProject}
++                                onDropProject={dropProject}
++                                onToggle={
++                                  single
++                                    ? () => rd.toggleSingle(folder.group.projectKey)
++                                    : toggleProjectFolder
++                                }
++                                onNewThread={startThreadInProjectFolder}
++                                onContextMenu={handleProjectFolderContextMenu}
++                              />,
++                            );
++                            if (compact) continue;
++                            for (const thread of folder.threads) {
++                              rows.push(renderThreadRow(thread, "active", folderRow));
++                            }
++                            if (showMore || folder.canShowLess) {
++                              rows.push(
++                                <li
++                                  key={`project-folder-more:${folder.group.projectKey}`}
++                                  className="list-none"
++                                >
++                                  <button
++                                    type="button"
++                                    data-sidebar-row={`${folderRow}:more`}
++                                    data-sidebar-parent={folderRow}
++                                    onClick={() =>
++                                      toggleProjectFolderShowAll(folder.group.projectKey)
++                                    }
++                                    className={REVEAL_ROW_CLASS_NAME}
++                                  >
++                                    <ChevronDownIcon
++                                      aria-hidden
++                                      className={cn("size-4 shrink-0", !showMore && "rotate-180")}
++                                    />
++                                    {showMore
++                                      ? gt`${plural(
++                                          { count: folder.hiddenThreads.length },
++                                          {
++                                            one: part`Show ${{ count: folder.hiddenThreads.length }} more`,
++                                            other: part`Show ${{ count: folder.hiddenThreads.length }} more`,
++                                          },
++                                        )}`
++                                      : gt`Show less`}
++                                  </button>
++                                </li>,
++                              );
++                            }
+                           }
+-                          if (showMore || folder.canShowLess) {
++                          if (rd.ready)
+                             items.push(
+                               <li
+-                                key={`project-folder-more:${folder.group.projectKey}`}
+-                                className="list-none"
++                                key={"fl-card:" + sectionGroup.stage}
++                                role="presentation"
++                                className="fl-card"
+                               >
+-                                <button
+-                                  type="button"
+-                                  data-sidebar-row={`${folderRow}:more`}
+-                                  data-sidebar-parent={folderRow}
+-                                  onClick={() =>
+-                                    toggleProjectFolderShowAll(folder.group.projectKey)
+-                                  }
+-                                  className={REVEAL_ROW_CLASS_NAME}
+-                                >
+-                                  <ChevronDownIcon
+-                                    aria-hidden
+-                                    className={cn("size-4 shrink-0", !showMore && "rotate-180")}
+-                                  />
+-                                  {showMore
+-                                    ? gt`${plural(
+-                                        { count: folder.hiddenThreads.length },
+-                                        {
+-                                          one: part`Show ${{ count: folder.hiddenThreads.length }} more`,
+-                                          other: part`Show ${{ count: folder.hiddenThreads.length }} more`,
+-                                        },
+-                                      )}`
+-                                    : gt`Show less`}
+-                                </button>
++                                <ul role="presentation">{rows}</ul>
+                               </li>,
+                             );
+-                          }
++                          else items.push(...rows);
+                         }
+                         continue;
+                       }
+                       switch (item.marker) {
+                         case "pinned-header":
++                          if (rd.ready && pinnedThreads.length && from === null)
++                            items.push(
++                              <li key="frostline:pinned" className="fl-pin-heading">
++                                {rd.label("Pinned threads")}
++                              </li>,
++                            );
+                           items.push(
+                             <SidebarDragBoundary
+                               key="pinned-header"

@@ -1,0 +1,15 @@
+Temp/
+dist/
+node_modules/
+.env*
+*.local
+*.log
+*.sqlite*
+*.db*
+*.zip
+__pycache__/
+.venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
