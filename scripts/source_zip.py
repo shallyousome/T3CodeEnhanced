@@ -9,6 +9,8 @@ NAME = "frostline-sidebar-0.1.0"
 FILES = (
     ".gitattributes", ".gitignore", "LICENSE", "LICENSE.lucide", "NOTICE.md",
     "README.md", "README.zh-CN.md", "MAINTAINING.md", "upstream.json",
+    "MAINTAINING.zh-CN.md", "NOTICE.zh-CN.md",
+    "screenshots/sidebar.zh-CN.png", "screenshots/group.zh-CN.png",
     "src/ProjectGroups.tsx", "src/labels.ts", "src/initials.ts", "src/sidebar.css",
     "src/ProjectDot.tsx", "src/WorkingRing.tsx", "patches/sidebar.patch",
     "screenshots/sidebar.png", "screenshots/group.png",

@@ -1,5 +1,7 @@
 # Maintenance
 
+**English** · [简体中文](MAINTAINING.zh-CN.md) · [README](README.md)
+
 ## Layout
 
 - **src/** contains the new modules. The helper copies these into the private checkout at apps/web/src/components/frostline.
@@ -21,7 +23,7 @@ python scripts/frostline.py build
 python -B scripts/source_zip.py
 ```
 
-Only **prepare** and commands that invoke it need the pinned checkout. The first run downloads it from the official Git origin. **install** also downloads dependencies. The Node package manager must match the pinned workspace. Without **--chrome**, browser tests require Playwright Chromium already installed for the upstream toolchain. The tests exercise demo projects in an isolated browser. **demo** replaces both screenshots. Review the images before packaging.
+Only **prepare** and commands that invoke it need the pinned checkout. The first run downloads it from the official Git origin. **install** also downloads dependencies. The Node package manager must match the pinned workspace. Without **--chrome**, browser tests require Playwright Chromium already installed for the upstream toolchain. The tests exercise demo projects in an isolated browser. **demo** replaces the two English screenshots. Review the images before packaging.
 
 The build is for private local testing. To test a rebuild, move the previous output to a separate directory after switching away from it. Keep a known working version for rollback. The source packaging command works offline without Node and uses an explicit allowlist. It writes a ZIP and SHA-256 sidecar under **dist/**. It never uploads anything.
 
@@ -34,6 +36,6 @@ The build is for private local testing. To test a rebuild, move the previous out
 
 ## Privacy and release review
 
-Check staged files, both screenshots, the unpacked archive and its checksum. Re-run the release checks inside the archive. Review any new assets manually. Do not copy real project lists, chat transcripts, desktop settings, paths, localStorage exports, machine-specific tooling, build artifacts, diagnostic logs, Git history or credentials. The automated checks catch common patterns and unexpected files, and cannot determine whether every piece of text is safe to share.
+Check staged files, all four screenshots, the unpacked archive and its checksum. Re-run the release checks inside the archive. Review any new assets manually. Do not copy real project lists, chat transcripts, desktop settings, paths, localStorage exports, machine-specific tooling, build artifacts, diagnostic logs, Git history or credentials. The automated checks catch common patterns and unexpected files, and cannot determine whether every piece of text is safe to share.
 
 A public source release should include the two license files, attribution and unofficial status. Do not attach the local frontend build or a copy of the desktop application. See [NOTICE.md](NOTICE.md).

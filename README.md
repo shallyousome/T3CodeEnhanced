@@ -1,8 +1,10 @@
 # Frostline Sidebar
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Unofficial sidebar customization for T3 Code desktop v0.1.17.** Independent of T3 Tools, Inc. No affiliation, endorsement or maintenance by T3 Tools, Inc.
 
-[简体中文](README.zh-CN.md) · [Compatibility and maintenance](MAINTAINING.md)
+[Quick start](#quick-start) · [FAQ](#faq) · [Maintenance](MAINTAINING.md) · [Notices](NOTICE.md)
 
 Group projects by how you work, keep pinned conversations close, and find Chinese titles by their pinyin initials. This repository contains the sidebar components and a small set of integration changes. The desktop app provides chat, agent execution and connections.
 
@@ -20,19 +22,21 @@ Group projects by how you work, keep pinned conversations close, and find Chines
 
 Group names, project identifiers, ordering and expanded state stay in this device’s local frontend storage under the **frostline:** prefix. Identifiers may include project paths. Clearing app storage can remove preferences. No separate server, account, analytics or synchronization service is added.
 
-## Build for local use
+## Quick start
 
 Use Git, Python 3.10+, Node and pnpm. The pinned upstream declares Node 26.14.0 and pnpm 12.26.0. Local verification used Node 24.11.1 and pnpm 12.26.0 on Windows. The browser test below uses installed Google Chrome.
 
-From this directory, in a clean environment with no deployment overrides, run
+Use a short, writable path. If you already have the source, open its root directory and skip the first two commands.
 
 ```sh
+git clone https://github.com/shallyousome/T3CodeEnhanced.git
+cd T3CodeEnhanced
 python scripts/frostline.py install
 python scripts/frostline.py test --chrome
 python scripts/frostline.py build
 ```
 
-The first command clones the tagged source under **Temp/v0.1.17/upstream**, verifies the revision, applies the patch and installs filtered dependencies with a frozen lockfile. The build prints the path to **Temp/v0.1.17/frontend**. The script refuses to overwrite an existing build. Use a short writable checkout path on Windows.
+The install command clones the tagged source under **Temp/v0.1.17/upstream**, verifies the revision, applies the patch and installs filtered dependencies with a frozen lockfile. The build prints the path to **Temp/v0.1.17/frontend**. The script refuses to overwrite an existing build. Use a short writable checkout path on Windows.
 
 ## Enable and restore
 
@@ -44,6 +48,14 @@ Review the code before trusting a custom frontend. It runs with desktop permissi
 4. To revert, use **View → Restore Bundled Frontend**. If the desktop previously used another custom build, select that original folder instead.
 
 The scripts never edit desktop settings, start a server or activate a build. See upstream’s [desktop instructions](https://github.com/pingdotgg/t3code/blob/v0.1.17/docs/user/custom-frontends.md).
+
+## FAQ
+
+**Which folder should I select?** Choose `Temp/v0.1.17/frontend` after building. It contains `index.html` directly.
+
+**Where is the running indicator?** In a collapsed single-thread project, the ring appears beside the project name. Expand the project to see it beside the running thread, even when selected.
+
+**Can I upgrade T3 Code?** Only v0.1.17 has been verified. Restore the bundled frontend before upgrading and keep the previous build. See [Maintenance](MAINTAINING.md) for porting instructions.
 
 ## Distribution
 
