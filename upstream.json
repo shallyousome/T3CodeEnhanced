@@ -16,11 +16,11 @@
     ],
     "apps/web/src/components/Sidebar.browser.test.tsx": [
       "361ddc3c6ff588e77a2422fa949900c73b7bcd1a1a17449389e2e93541569374",
-      "2f8619c50b68b95a34293451c1a6a6ec6e0085af8f36585ed54e7315319f168a"
+      "cd8dcff472ccb1f27ce22890632c95c0a5528726ed6752110a62fdc2248ccafa"
     ],
     "apps/web/src/components/Sidebar.tsx": [
       "1a1ac71d081719dff53f9b5cba713624d24a62e0a9cee60d3834d7af9a6aa5cf",
-      "5c670c2eb0484d3111ec17914437a4d8b65a6fd0b812b136f97f71a87c883510"
+      "00743a5b90fc0e773eb76b50d855957ab66b47e687faca9b1202a5044d0e7a8a"
     ]
   }
 }

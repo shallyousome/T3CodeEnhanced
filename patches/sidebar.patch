@@ -392,7 +392,7 @@ diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
-@@ -1583,3 +1583,307 @@
+@@ -1583,3 +1583,311 @@
        .toBeInTheDocument();
    });
  });
@@ -434,15 +434,16 @@ diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/com
 +  }));
 +  vi.mocked(useProjects).mockReturnValue(projects);
 +  vi.mocked(useQuietThreadShells).mockReturnValue(log);
-+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
++  const threadRef = scopeThreadRef(log[7]!.environmentId, log[7]!.id);
++  vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
 +  vi.mocked(useHandleNewThread).mockReturnValue({
 +    activeDraftThread: null,
-+    activeThread: log[2]!,
++    activeThread: log[7]!,
 +    defaultProjectRef: null,
 +    defaultProjectFallbackReady: true,
 +    handleNewThread: vi.fn(),
 +    routeDraftId: null,
-+    routeThreadRef: null,
++    routeThreadRef: threadRef,
 +  });
 +  using stack = new DisposableStack();
 +  const style = document.createElement("style");
@@ -512,17 +513,17 @@ diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/com
 +    .toContain("星河");
 +  await userEvent.click(screen.getByRole("button", { name: "Clear thread search" }));
 +  await expect.element(screen.getByRole("button", { name: "Development 7" })).toBeVisible();
-+  expect(document.querySelector("[data-project-folder] [data-working-ring]")).not.toBeNull();
++  const selectedRing = '[data-project-folder][aria-current="page"] [data-working-ring]';
++  expect(document.querySelector(selectedRing)).not.toBeNull();
 +  await userEvent.click(screen.getByRole("button", { name: "Sandbox Threads" }));
 +  const title = document.querySelector<HTMLElement>(
 +    '[data-testid="sidebar-row-folder"] [data-thread-title]',
 +  )!;
 +  expect(title.textContent).toBe("Review theme tokens");
-+  expect(getComputedStyle(title).color).toBe("rgb(22, 46, 74)");
-+  await userEvent.hover(title);
-+  await expect.poll(() => getComputedStyle(title).color).toBe("rgb(17, 78, 153)");
-+  await userEvent.unhover(title);
 +  const row = title.closest("[data-sidebar-row]")!;
++  expect(row.getAttribute("aria-current")).toBe("page");
++  expect(getComputedStyle(title).color).toBe("rgb(17, 78, 153)");
++  expect(document.querySelector(selectedRing)).toBeNull();
 +  const arc = row.querySelector("[data-working-ring] path")!;
 +  expect(getComputedStyle(arc).strokeDasharray).toBe("none");
 +  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -533,9 +534,12 @@ diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/com
 +  expect(getComputedStyle(row, "::before").height).toBe("22px");
 +  expect(getComputedStyle(row, "::before").width).toBe("3px");
 +  expect(title.closest(".fl-card")!.querySelector(".fl-stage")!.textContent).toContain("Everyday");
-+  row.setAttribute("aria-current", "page");
-+  expect(getComputedStyle(title).color).toBe("rgb(17, 78, 153)");
 +  row.removeAttribute("aria-current");
++  expect(getComputedStyle(title).color).toBe("rgb(22, 46, 74)");
++  await userEvent.hover(title);
++  await expect.poll(() => getComputedStyle(title).color).toBe("rgb(17, 78, 153)");
++  await userEvent.unhover(title);
++  row.setAttribute("aria-current", "page");
 +  await userEvent.hover(screen.getByRole("button", { name: "Development 7" }));
 +  if (import.meta.env.VITE_FROSTLINE_DEMO === "1") {
 +    await page.screenshot({
@@ -921,7 +925,7 @@ diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sideb
                              ? "card"
                              : "slim";
                        return (
-@@ -4287,63 +4356,118 @@
+@@ -4287,63 +4356,120 @@
                          continue;
                        }
                        if (projectFolders !== null && item.marker === "active-placeholder") {
@@ -982,7 +986,9 @@ diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sideb
 +                                threadTitle={single?.title}
 +                                grouped={!!managed}
 +                                collapsed={folder.collapsed}
-+                                hiddenThreads={folder.hiddenThreads}
++                                hiddenThreads={
++                                  compact && single && !pinnedOnly ? [single] : folder.hiddenThreads
++                                }
 +                                onDragProject={
 +                                  managed || manualProjectOrder ? setDraggedProjectKey : undefined
 +                                }
